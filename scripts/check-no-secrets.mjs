@@ -45,13 +45,24 @@ else {
   for (const d of ["apps/web/dist", "apps/extension/dist"]) if (existsSync(join(ROOT, d))) files.push(...walk(join(ROOT, d)));
 }
 
+// The website needs its own project URL, which is public. When scanning named
+// folders (the Netlify build), allow only the exact host it was built with.
+// The Git scan (no args) never allows a project host.
+let ownHost = "";
+if (args.length) {
+  try { ownHost = new URL(process.env.VITE_SUPABASE_URL || "").host; } catch { /* not set */ }
+  if (!/^[a-z0-9]{20}\.supabase\.co$/.test(ownHost)) ownHost = "";
+}
+// Only whole hosts match, not longer names that contain this one.
+const ownHostRe = ownHost && new RegExp(`(?<![A-Za-z0-9.-])${ownHost.replaceAll(".", "\\.")}(?![A-Za-z0-9.-])`, "g");
+
 const problems = [];
 for (const f of files) {
   if (SKIP.test(f) || !existsSync(f)) continue;
   const text = readFileSync(f, "utf8");
   const rel = relative(ROOT, f);
   if (rel === "scripts/check-no-secrets.mjs") continue;
-  for (const [name, re] of RULES) if (re.test(text)) problems.push(`${rel}: ${name}`);
+  for (const [name, re] of RULES) if (re.test(ownHostRe && name === "Supabase project host" ? text.replace(ownHostRe, "") : text)) problems.push(`${rel}: ${name}`);
   for (const m of text.match(EMAIL) || []) if (!OK_EMAIL.test(m) && !/\.(png|svg|js|ts)$/.test(m)) problems.push(`${rel}: email address`);
   if (!/\.(js|mjs|map)$/.test(rel) && PHONE.test(text)) problems.push(`${rel}: phone number`);
   const low = text.toLowerCase();
