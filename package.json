@@ -2,7 +2,10 @@
   "name": "orbit-desk",
   "private": true,
   "type": "module",
-  "workspaces": ["apps/web", "apps/extension"],
+  "workspaces": [
+    "apps/web",
+    "apps/extension"
+  ],
   "scripts": {
     "test": "vitest run",
     "test:db": "bash scripts/test-db.sh",
@@ -11,8 +14,9 @@
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
-    "pg": "^8.13.1",
     "@types/pg": "^8.11.10",
+    "pg": "^8.13.1",
+    "playwright": "1.63.0",
     "typescript": "^5.7.2",
     "vitest": "^2.1.8"
   }

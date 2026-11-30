@@ -24,7 +24,7 @@ describe("email matching", () => {
     expect(matchEmail({ thread_id: "z", sender: "news@shop.test", subject: "Sale", snippet: "50% off" }, cands).application_id).toBeNull();
   });
   it("flags suspicious recruiters", () => {
-    expect(suspicious({ thread_id: "z", sender: "Recruiter <hr.offer@gmail.com>", subject: "Job offer", snippet: "Contact me on WhatsApp and buy equipment with a gift card" }).length).toBeGreaterThan(1);
+    expect(suspicious({ thread_id: "z", sender: "Recruiter <hr.offer@gmail.test>", subject: "Job offer", snippet: "Contact me on WhatsApp and buy equipment with a gift card" }).length).toBeGreaterThan(1);
   });
   it("stores a short excerpt only", () => {
     expect(emailExcerpt("a".repeat(5000)).length).toBeLessThanOrEqual(280);

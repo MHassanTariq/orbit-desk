@@ -1,0 +1,14 @@
+# Netlify builds from the repo link (no Netlify token). Set
+# VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY in Netlify's site
+# environment variables. _headers (CSP, noindex) is generated at build time.
+[build]
+  command = "npm ci && npm run build -w apps/web && node scripts/check-no-secrets.mjs apps/web/dist"
+  publish = "apps/web/dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
