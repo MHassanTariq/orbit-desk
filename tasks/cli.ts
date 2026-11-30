@@ -6,6 +6,7 @@ import { apiUrl, makeCaller } from "./lib/api.ts";
 import { checkBoards } from "./jobs/check-boards.ts";
 import { greenhouseQuestions } from "./lib/boards.ts";
 import { uploadPdf } from "./jobs/upload.ts";
+import { saveDraft } from "./jobs/draft.ts";
 
 const [cmd, ...rest] = process.argv.slice(2);
 const flag = (name: string) => {
@@ -24,6 +25,8 @@ const HELP = `Usage: node tasks/cli.ts <command>
   jobs:check-boards --run <run_id> [--only site:board,...]
   jobs:gh-questions --job <job_id> --board <slug> --id <greenhouse id>
   jobs:upload --run <run_id> --app <application_id> --kind cv|cover_letter|other --file <pdf>
+  jobs:draft --run <run_id> --app <application_id> --input <draft.json>
+             draft.json: {country, documents:[{kind, content}], answers:[...]} (see tools/pdf/fixtures)
 Actions: run.start, run.finish, inbox.*, jobs.* (see docs/runbooks/daily-tasks.md)`;
 
 async function main() {
@@ -45,6 +48,9 @@ async function main() {
     }
     case "jobs:upload":
       out = await uploadPdf(call, need("run"), need("app"), need("kind"), need("file"));
+      break;
+    case "jobs:draft":
+      out = await saveDraft(call, need("run"), need("app"), readInput(need("input")));
       break;
     default:
       throw new Error(`unknown command ${cmd}\n${HELP}`);
