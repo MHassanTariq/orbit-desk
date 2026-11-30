@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+private/
+*.pdf
+jobs.json
+*.local.*
+.DS_Store
