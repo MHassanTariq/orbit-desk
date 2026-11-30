@@ -8,3 +8,7 @@ private/
 jobs.json
 *.local.*
 .DS_Store
+__pycache__/
+*.pyc
+test-results/
+playwright-report/
