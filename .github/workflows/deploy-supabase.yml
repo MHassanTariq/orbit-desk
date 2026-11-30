@@ -1,0 +1,51 @@
+# Manual Supabase deployment. Runs only from master, only in the `prod`
+# environment (which requires the owner's approval). The project ref, access
+# token and DB password are `prod` environment secrets and are never printed.
+name: Deploy Supabase
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: What to deploy
+        type: choice
+        options: [migrations-dry-run, migrations, functions, both]
+        default: migrations-dry-run
+permissions:
+  contents: read
+concurrency:
+  group: deploy-supabase
+  cancel-in-progress: false
+jobs:
+  deploy:
+    # Not master: the job is skipped before the environment or its secrets load.
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: prod
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Check secrets are set (values are not printed)
+        run: |
+          for v in SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_ID; do
+            [ -n "${!v}" ] || { echo "::error::$v is not set in the prod environment"; exit 1; }
+          done
+      - name: Link project
+        run: supabase link --project-ref "$SUPABASE_PROJECT_ID" > /dev/null
+      - name: Migrations (dry run)
+        if: inputs.target != 'functions'
+        run: supabase db push --dry-run
+      - name: Migrations
+        if: inputs.target == 'migrations' || inputs.target == 'both'
+        run: supabase db push --yes
+      - name: Functions
+        if: inputs.target == 'functions' || inputs.target == 'both'
+        run: supabase functions deploy agent-api --project-ref "$SUPABASE_PROJECT_ID" --no-verify-jwt
