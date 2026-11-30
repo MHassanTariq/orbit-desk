@@ -12,7 +12,11 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
+    env:
+      # Fake values so the build and browser tests have something to point at.
+      VITE_SUPABASE_URL: https://fake-test-project.supabase.co
+      VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_fake_test_key
     steps:
       - uses: actions/checkout@v4
         with:
@@ -32,17 +36,25 @@ jobs:
           npm ci
           pip install -r tools/pdf/requirements.txt
           sudo apt-get update -q && sudo apt-get install -y -q fonts-dejavu-core
+          npx playwright install --with-deps chromium
+      - name: Typecheck
+        run: |
+          npm run typecheck
+          npx tsc -p apps/extension/tsconfig.json
+          (cd supabase/functions/agent-api && deno check index.ts)
       - name: Unit tests
         run: npm test
       - name: Database and agent-api tests (local Postgres, fake data)
-        run: npm run test:db
+        run: DENO="$(command -v deno)" npm run test:db
+      - name: Backup and restore test (local Postgres, fake data)
+        run: npm run test:backup
       - name: PDF tests
         run: python -m unittest discover -s tools/pdf -p "test_*.py"
-      - name: Typecheck
-        run: npm run typecheck && deno check supabase/functions/agent-api/index.ts
       - name: Build website and extension
         run: npm run build --workspaces
-      - name: Extension tests (saved fake forms, headless Chromium)
-        run: npx playwright install --with-deps chromium && npm run test:e2e -w apps/extension
-      - name: No secrets or personal data in builds
+      - name: Website browser smoke test (fake data)
+        run: npm run test:e2e -w apps/web
+      - name: Extension tests (saved fake forms)
+        run: npm run test:e2e -w apps/extension
+      - name: No secrets or personal data in Git or builds
         run: npm run check:secrets

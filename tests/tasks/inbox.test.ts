@@ -2,12 +2,12 @@ import { describe, expect, it } from "vitest";
 import { buildEvents, type ClassifiedEmail } from "../../tasks/inbox/save.ts";
 
 const cands = [
-  { application_id: "a1", company: "Fakecorp", title: "Backend Engineer", thread_ids: [] },
-  { application_id: "a2", company: "Fakecorp", title: "Platform Engineer", thread_ids: ["t-known"] },
+  { application_id: "a1", company: "Example", title: "Backend Engineer", thread_ids: [] },
+  { application_id: "a2", company: "Example", title: "Platform Engineer", thread_ids: ["t-known"] },
   { application_id: "a3", company: "Samplesoft", title: "Data Engineer", thread_ids: [] },
 ];
 const mail = (over: Partial<ClassifiedEmail>): ClassifiedEmail => ({
-  gmail_message_id: "m" + Math.random().toString(36).slice(2), gmail_thread_id: "t-new", sender: "Talent <talent@fakecorp.com>",
+  gmail_message_id: "m" + Math.random().toString(36).slice(2), gmail_thread_id: "t-new", sender: "Talent <talent@example.com>",
   sent_at: "2026-11-01T10:00:00Z", subject: "Your application", snippet: "", type: "confirmation", confidence: 0.95, ...over,
 });
 

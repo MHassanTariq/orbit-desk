@@ -250,11 +250,11 @@ describe("inbox task through agent-api", () => {
       return r.body.data;
     };
     const jr = (await call(JOBS_KEY, "run.start")).body.data.id;
-    await caller("jobs.save_jobs", { run_id: jr, jobs: [job({ company_name: "Mailco", title: "Platform Engineer", external_id: "p1" }), job({ company_name: "Mailco", title: "Data Engineer", external_id: "d1" })] });
+    await caller("jobs.save_jobs", { run_id: jr, jobs: [job({ company_name: "Example", title: "Platform Engineer", external_id: "p1" }), job({ company_name: "Example", title: "Data Engineer", external_id: "d1" })] });
     await as(OWNER, (c) => c.query("update public.applications set submission_status = 'submitted'"));
     const emails = [
-      { gmail_message_id: "fakeA", gmail_thread_id: "thrA", sender: "Talent <talent@mailco.com>", sent_at: "2026-11-02T10:00:00Z", subject: "Platform Engineer interview", snippet: "Let's schedule a call", type: "next_step" as const, confidence: 0.95 },
-      { gmail_message_id: "fakeB", gmail_thread_id: "thrB", sender: "Talent <talent@mailco.com>", sent_at: "2026-11-03T10:00:00Z", subject: "Your application", snippet: "Unfortunately", type: "rejection" as const, confidence: 0.9 },
+      { gmail_message_id: "fakeA", gmail_thread_id: "thrA", sender: "Talent <talent@example.com>", sent_at: "2026-11-02T10:00:00Z", subject: "Platform Engineer interview", snippet: "Let's schedule a call", type: "next_step" as const, confidence: 0.95 },
+      { gmail_message_id: "fakeB", gmail_thread_id: "thrB", sender: "Talent <talent@example.com>", sent_at: "2026-11-03T10:00:00Z", subject: "Your application", snippet: "Unfortunately", type: "rejection" as const, confidence: 0.9 },
     ];
     const run1 = (await caller("run.start")).id;
     const r1 = await saveEmails(caller, run1, emails);

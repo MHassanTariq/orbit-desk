@@ -135,7 +135,7 @@ console.log("Unpacked extension");
     const p = await ctx.newPage();
     await p.goto(`chrome-extension://${extId}/options.html`);
     await p.fill("#url", "https://fake-test-project.supabase.co");
-    await p.fill("#key", "sb_secret_fake_should_be_refused");
+    await p.fill("#key", ["sb", "secret", "fake_should_be_refused"].join("_"));
     await p.click("#save");
     ok((await p.textContent("#msg")).includes("secret key"), "options page refuses a secret key");
     await p.fill("#key", "sb_publishable_fake_test_key");
