@@ -1,0 +1,22 @@
+<!doctype html><html><head><title>Fake job form</title></head><body>
+<!-- FAKE test form modelled loosely on a Greenhouse layout. No real company. -->
+<h1>Backend Engineer at Fakeco</h1>
+<form id="application_form" action="/never" method="post">
+  <div class="field"><label for="first_name">First Name *</label><input id="first_name" name="first_name" required></div>
+  <div class="field"><label for="last_name">Last Name *</label><input id="last_name" name="last_name" required></div>
+  <div class="field"><label for="email">Email *</label><input id="email" type="email" required></div>
+  <div class="field"><label for="resume">Resume/CV *</label><input id="resume" type="file" required></div>
+  <div class="field"><label for="cover_letter">Cover Letter</label><input id="cover_letter" type="file"></div>
+  <div class="field"><label for="q_sponsor">Will you now or in the future require visa sponsorship? *</label>
+    <select id="q_sponsor" required><option value="">Please select</option><option value="1">Yes</option><option value="0">No</option></select></div>
+  <div class="field"><label for="q_weekends">Can you work weekends?</label>
+    <select id="q_weekends"><option value="">Please select</option><option value="a">Non-binary</option><option value="b">Yes</option></select></div>
+  <div class="field"><label for="q_why">Why Fakeco? *</label><textarea id="q_why" required></textarea></div>
+  <div class="field"><label for="q_gender">Gender</label>
+    <select id="q_gender"><option value="">Please select</option><option value="1">Man</option><option value="2">Woman</option><option value="3">Non-binary</option><option value="4">Decline to self-identify</option></select></div>
+  <label><input type="checkbox" id="q_privacy" required> I have read the privacy notice *</label>
+  <div class="g-recaptcha" data-sitekey="fake"></div>
+  <button type="submit" id="submit_app">Submit Application</button>
+</form>
+<script src="/_guard.js"></script>
+</body></html>

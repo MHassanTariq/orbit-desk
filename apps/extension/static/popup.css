@@ -1,0 +1,6 @@
+body { font: 14px system-ui, sans-serif; width: 340px; margin: 12px; color: #1d1d1f; }
+h1 { font-size: 16px; margin: 0 0 8px; }
+label { display: block; margin: 6px 0; } input { width: 100%; box-sizing: border-box; padding: 6px; }
+button { padding: 6px 10px; margin-top: 6px; } button.link { background: none; border: 0; color: #2f5bd3; padding: 0; cursor: pointer; }
+#report { padding-left: 16px; } .filled { color: #1e7a3a; } .needs_you { color: #a15c00; } .failed { color: #b3261e; }
+.note { color: #6b6b70; font-size: 12px; }

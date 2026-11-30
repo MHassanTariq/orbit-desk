@@ -1,0 +1,16 @@
+{
+  "name": "@orbit-desk/extension",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test:e2e": "node build.mjs && node tests/e2e/run.mjs"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.47.10"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.0.287",
+    "esbuild": "^0.24.2"
+  }
+}
