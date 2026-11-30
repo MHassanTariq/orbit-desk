@@ -1,10 +1,9 @@
 const $ = (id: string) => document.getElementById(id)!;
 const send = (m: object) => new Promise<any>((res) => chrome.runtime.sendMessage(m, res));
-let email = "";
 let appId = "";
 
 function show(id: string) {
-  for (const s of ["login", "code", "main"]) $(s).hidden = s !== id;
+  for (const s of ["login", "main"]) $(s).hidden = s !== id;
 }
 function msg(t: string) { $("msg").textContent = t; }
 
@@ -21,13 +20,15 @@ async function refresh() {
   $("confirm").hidden = !(c.ok && c.data.looksSubmitted && a);
 }
 
-$("send").addEventListener("click", async () => {
-  email = ($("email") as HTMLInputElement).value.trim();
-  const r = await send({ type: "send_code", email });
-  if (r.ok) { show("code"); msg("Check your email for a code."); } else msg(r.error);
-});
-$("verify").addEventListener("click", async () => {
-  const r = await send({ type: "verify", email, code: ($("otp") as HTMLInputElement).value.trim() });
+$("login").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const pw = $("password") as HTMLInputElement;
+  const button = $("signin") as HTMLButtonElement;
+  const password = pw.value;
+  pw.value = "";
+  button.disabled = true;
+  const r = await send({ type: "sign_in", email: ($("email") as HTMLInputElement).value.trim(), password });
+  button.disabled = false;
   if (r.ok) { msg(""); refresh(); } else msg(r.error);
 });
 $("fill").addEventListener("click", async () => {

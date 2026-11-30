@@ -142,8 +142,8 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   (async () => {
     switch (msg?.type) {
       case "status": return status();
-      case "send_code": { const s = await sb(); const { error } = await s.auth.signInWithOtp({ email: String(msg.email), options: { shouldCreateUser: false } }); if (error) throw new Error(error.message); return { ok: true }; }
-      case "verify": { const s = await sb(); const { error } = await s.auth.verifyOtp({ email: String(msg.email), token: String(msg.code), type: "email" }); if (error) throw new Error(error.message); return { ok: true }; }
+      // The password is used for this call only and never stored.
+      case "sign_in": { const s = await sb(); const { error } = await s.auth.signInWithPassword({ email: String(msg.email), password: String(msg.password) }); if (error) throw new Error(error.message); return { ok: true }; }
       case "sign_out": { const s = await sb(); await s.auth.signOut(); return { ok: true }; }
       case "fill": return doFill();
       case "check_confirmation": return checkConfirmation();

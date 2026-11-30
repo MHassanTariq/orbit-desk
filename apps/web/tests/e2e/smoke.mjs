@@ -35,6 +35,7 @@ const DONE = "00000000-0000-4000-9000-000000000001", OPEN = "00000000-0000-4000-
 let stored = [`${OWNER}/${DONE}/cv-1.pdf`, `${OWNER}/${DONE}/cover_letter-1.pdf`, `${OWNER}/${OPEN}/cv-1.pdf`];
 const removed = [];
 
+const authCalls = [];
 const errors = [];
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
@@ -45,6 +46,14 @@ await page.route(`${API}/**`, async (route) => {
   const u = new URL(route.request().url());
   const json = (b) => route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(b) });
   if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" } });
+  if (u.pathname === "/auth/v1/token") {
+    const b = route.request().postDataJSON();
+    authCalls.push(`token:${u.searchParams.get("grant_type")}:${b.password}`);
+    if (b.password === "wrong-password") return route.fulfill({ status: 400, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ code: 400, error_code: "invalid_credentials", msg: "Invalid login credentials" }) });
+    return json({ access_token: "fake.header.payload", token_type: "bearer", expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: "fake", user: { id: OWNER, email: "owner@example.test", aud: "authenticated" } });
+  }
+  if (u.pathname === "/auth/v1/logout") { authCalls.push(`logout:${u.searchParams.get("scope")}`); return route.fulfill({ status: 204, headers: { "access-control-allow-origin": "*" } }); }
+  if (u.pathname === "/auth/v1/user" && route.request().method() === "PUT") authCalls.push(`update:${route.request().postDataJSON().password}`);
   if (u.pathname.startsWith("/auth/v1/user")) return json({ id: "00000000-0000-4000-8000-000000000001", email: "owner@example.test", aud: "authenticated", role: "authenticated" });
   if (u.pathname === "/storage/v1/object/list/documents") {
     const { prefix } = route.request().postDataJSON();
@@ -62,8 +71,9 @@ await page.route(`${API}/**`, async (route) => {
   if (u.pathname === "/rest/v1/runs") return json([{ task: "inbox", status: "succeeded", started_at: new Date(now - 3600e3).toISOString(), finished_at: new Date(now - 3500e3).toISOString() }, { task: "jobs", status: "failed", started_at: new Date(now - 30 * 3600e3).toISOString(), finished_at: null, error: "fake board error" }]);
   return json([]);
 });
-// A fake signed-in session (never a real token).
+// A fake signed-in session (never a real token), except in the sign-in test.
 await page.addInitScript(() => {
+  if (sessionStorage.getItem("no-fake-session")) return;
   const exp = Math.floor(Date.now() / 1000) + 3600;
   localStorage.setItem("sb-fake-test-project-auth-token", JSON.stringify({ access_token: "fake.header.payload", token_type: "bearer", expires_in: 3600, expires_at: exp, refresh_token: "fake", user: { id: "00000000-0000-4000-8000-000000000001", email: "owner@example.test", aud: "authenticated" } }));
 });
@@ -86,6 +96,35 @@ try {
   await check("#/applied", "Data Engineer");
   await check("#/checking", "Old Imported Role");
   await check("#/settings", "Task keys");
+
+  // Change password: the current one is checked first, then other sessions end.
+  const change = async (current) => {
+    await page.getByLabel("Current password").fill(current);
+    await page.getByLabel("New password (at least").fill("new-fake-password");
+    await page.getByLabel("New password again").fill("new-fake-password");
+    await page.getByRole("button", { name: "Change password" }).click();
+  };
+  await change("wrong-password");
+  await page.getByText("Your current password is wrong.").waitFor({ timeout: 5000 });
+  if (authCalls.some((c) => c.startsWith("update:"))) throw new Error("password changed without the current one");
+  authCalls.length = 0;
+  await change("old-fake-password");
+  await page.getByText("Password changed. Your other sessions").waitFor({ timeout: 5000 });
+  if (authCalls.join() !== "token:password:old-fake-password,update:new-fake-password,logout:others") throw new Error("wrong password change calls: " + authCalls.join());
+
+  // Sign in from signed out: the password isn't kept in browser storage.
+  await page.evaluate(() => { localStorage.clear(); sessionStorage.setItem("no-fake-session", "1"); });
+  await page.goto("about:blank");
+  await page.goto(`${base}/#/apply`);
+  await page.getByLabel("Email").fill("owner@example.test");
+  await page.getByLabel("Password").fill("wrong-password");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByText("Invalid login credentials").waitFor({ timeout: 5000 });
+  await page.getByLabel("Password").fill("old-fake-password");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByText("Backend Engineer").first().waitFor({ timeout: 5000 });
+  if (await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }).includes("fake-password"))) throw new Error("password found in browser storage");
+
   const robots = await page.locator('meta[name="robots"]').getAttribute("content");
   if (robots !== "noindex, nofollow") throw new Error("noindex missing");
   const csp = errors.filter((e) => /Content Security Policy|CSP/i.test(e));

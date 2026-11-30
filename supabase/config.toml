@@ -6,14 +6,15 @@ project_id = "orbit-desk"
 schemas = ["public"]
 
 [auth]
-# One user. Public sign-ups are off; the owner account is created by hand.
+# Public sign-ups are off; accounts are created by hand. These settings are
+# for local use: the deploy workflow doesn't push them to the hosted project.
 enable_signup = false
+minimum_password_length = 12
 site_url = "http://localhost:5173"
 
 [auth.email]
-enable_signup = false
-otp_length = 6
-otp_expiry = 900
+# Keeps email and password sign-in on. [auth] above turns sign-ups off.
+enabled = true
 
 [storage]
 file_size_limit = "10MiB"

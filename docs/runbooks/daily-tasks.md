@@ -12,6 +12,10 @@ owner's approval.
 | Network | the Supabase host | the Supabase host, the public job feeds, web search |
 | Key | inbox key | jobs key |
 
+Each person needs their own pair of tasks, environments and keys. Create
+the keys while signed in to that person's account, because a key only
+reaches the data of the account that created it.
+
 ## Keys and network secrets
 1. Dashboard → Settings → *Task keys* → **New inbox key**. The key is shown once.
 2. In the inbox environment's settings, add a **network secret**: host = your Supabase project host, header `X-Agent-Key`, value = the key. Then click *I've stored it*. Don't put the key in an environment variable or a chat.

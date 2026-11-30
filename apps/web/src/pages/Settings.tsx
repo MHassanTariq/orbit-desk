@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase.ts";
 import { exportAll, must } from "../lib/data.ts";
+import { changePassword, MIN_PASSWORD, passwordProblem } from "../lib/password.ts";
 import { newAgentKey } from "../lib/views.ts";
 import { categorize, normalizeQuestion } from "../../../../supabase/functions/_shared/core/answers.ts";
 import { Copy, ErrorBox, Section, useAsync } from "../components/ui.tsx";
@@ -20,6 +21,7 @@ export function Settings() {
       <SavedAnswers wrap={wrap} />
       <Keys wrap={wrap} />
       <Data wrap={wrap} />
+      <Password />
     </>
   );
 }
@@ -137,6 +139,34 @@ function Keys({ wrap }: { wrap: Wrap }) {
           setShown({ task: t, key }); keys.reload();
         }, "Key created.")}>New {t} key</button>))}
       {shown && <div className="banner warn"><p>New {shown.task} key (shown once):</p><code className="pre">{shown.key}</code><div className="actions"><Copy text={shown.key} /><button className="small" onClick={() => setShown(null)}>I've stored it</button></div></div>}
+    </Section>
+  );
+}
+
+function Password() {
+  const empty = { current: "", next: "", repeat: "" };
+  const [f, setF] = useState(empty);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string>();
+  const [ok, setOk] = useState<string>();
+  const field = (k: keyof typeof empty, label: string, auto: string) => <label>{label}<input type="password" required value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} autoComplete={auto} /></label>;
+  return (
+    <Section title="Change password">
+      <form onSubmit={async (e) => {
+        e.preventDefault();
+        setErr(undefined); setOk(undefined);
+        const problem = passwordProblem(f.current, f.next, f.repeat);
+        if (problem) return setErr(problem);
+        setBusy(true);
+        try { setOk(await changePassword(f.current, f.next)); } catch (x: any) { setErr(x.message); } finally { setF(empty); setBusy(false); }
+      }}>
+        {field("current", "Current password", "current-password")}
+        {field("next", `New password (at least ${MIN_PASSWORD} characters)`, "new-password")}
+        {field("repeat", "New password again", "new-password")}
+        <button type="submit" disabled={busy}>Change password</button>
+      </form>
+      <ErrorBox error={err} />
+      {ok && <p className="ok" role="status">{ok}</p>}
     </Section>
   );
 }
