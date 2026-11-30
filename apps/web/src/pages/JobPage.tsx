@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { supabase } from "../lib/supabase.ts";
-import { approve, must, signedDownload, updateApp } from "../lib/data.ts";
+import { approve, cleanUpFiles, markSubmitted, must, signedDownload } from "../lib/data.ts";
 import { safeHttpUrl } from "../lib/views.ts";
 import { Badge, Copy, ErrorBox, Section, useAsync } from "../components/ui.tsx";
 
@@ -30,13 +30,18 @@ export function JobPage({ appId }: { appId: string }) {
         {a.readiness?.problems?.length > 0 && <><strong>Needs input:</strong><ul>{a.readiness.problems.map((p: string) => <li key={p}>{p}</li>)}</ul></>}
         <div className="actions">
           {a.preparation_status === "ready" && !a.approved_at && <button onClick={run(() => approve(a.id))}>Approve</button>}
-          {a.submission_status !== "submitted" && <button className="secondary" onClick={run(() => updateApp(a.id, { submission_status: "submitted" }))}>I submitted it</button>}
+          {a.submission_status !== "submitted" && <button className="secondary" onClick={run(async () => {
+            if (!(await markSubmitted(a.id))) return;
+            app.reload();
+            await cleanUpFiles();
+          })}>I submitted it</button>}
         </div>
       </Section>
       <Section title="Documents">
+        {a.submission_status === "submitted" && <p className="muted">Files are deleted once a job is marked as applied. This list is kept as a record.</p>}
         <ul className="list">{latest.map((d) => (
           <li key={d.id}><Badge v={d.kind} /> v{d.version} {d.passed ? <Badge v="checked" /> : <Badge v="failed" />}
-            {d.storage_path && <button className="small" onClick={run(async () => { location.href = await signedDownload(d.storage_path); })}>Download</button>}
+            {d.storage_path && a.submission_status !== "submitted" && <button className="small" onClick={run(async () => { location.href = await signedDownload(d.storage_path); })}>Download</button>}
           </li>))}</ul>
       </Section>
       <Section title="Questions and answers">
