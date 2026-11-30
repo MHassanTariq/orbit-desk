@@ -1,0 +1,60 @@
+# Tests on every pull request and branch push. Uses no secrets: all data is fake.
+name: CI
+on:
+  pull_request:
+  push:
+    branches-ignore: [master]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      # Fake values so the build and browser tests have something to point at.
+      VITE_SUPABASE_URL: https://fake-test-project.supabase.co
+      VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_fake_test_key
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: |
+          npm ci
+          pip install -r tools/pdf/requirements.txt
+          sudo apt-get update -q && sudo apt-get install -y -q fonts-dejavu-core
+          npx playwright install --with-deps chromium
+      - name: Typecheck
+        run: |
+          npm run typecheck
+          npx tsc -p apps/extension/tsconfig.json
+          (cd supabase/functions/agent-api && deno check index.ts)
+      - name: Unit tests
+        run: npm test
+      - name: Database and agent-api tests (local Postgres, fake data)
+        run: DENO="$(command -v deno)" npm run test:db
+      - name: Backup and restore test (local Postgres, fake data)
+        run: npm run test:backup
+      - name: PDF tests
+        run: python -m unittest discover -s tools/pdf -p "test_*.py"
+      - name: Build website and extension
+        run: npm run build --workspaces
+      - name: Website browser smoke test (fake data)
+        run: npm run test:e2e -w apps/web
+      - name: Extension tests (saved fake forms)
+        run: npm run test:e2e -w apps/extension
+      - name: No secrets or personal data in Git or builds
+        run: npm run check:secrets

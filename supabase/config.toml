@@ -1,0 +1,23 @@
+# Local Supabase CLI config. The hosted project ref is never stored here:
+# the deploy workflow passes it from the `prod` environment's secrets.
+project_id = "orbit-desk"
+
+[api]
+schemas = ["public"]
+
+[auth]
+# One user. Public sign-ups are off; the owner account is created by hand.
+enable_signup = false
+site_url = "http://localhost:5173"
+
+[auth.email]
+enable_signup = false
+otp_length = 6
+otp_expiry = 900
+
+[storage]
+file_size_limit = "10MiB"
+
+[functions.agent-api]
+# agent-api authenticates with X-Agent-Key (hashed in the database), not a JWT.
+verify_jwt = false

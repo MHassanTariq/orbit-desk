@@ -1,0 +1,24 @@
+{
+  "name": "orbit-desk",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/web",
+    "apps/extension"
+  ],
+  "scripts": {
+    "test": "vitest run",
+    "test:db": "bash scripts/test-db.sh",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "check:secrets": "node scripts/check-no-secrets.mjs",
+    "test:backup": "bash tests/backup/run.sh"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/pg": "^8.11.10",
+    "pg": "^8.13.1",
+    "playwright": "1.63.0",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}

@@ -1,0 +1,21 @@
+<!doctype html><html><head><title>Fake Ashby form</title></head><body>
+<!-- FAKE test form modelled loosely on an Ashby layout. No real company. -->
+<form id="f">
+  <div><label for="_systemfield_name">Name *</label><input id="_systemfield_name" required></div>
+  <div><label for="_systemfield_email">Email *</label><input id="_systemfield_email" type="email" required></div>
+  <div><label for="_systemfield_resume">Resume *</label><input id="_systemfield_resume" type="file" required></div>
+  <fieldset><legend>Are you legally authorized to work in the Netherlands? *</legend>
+    <button type="button" data-yesno aria-pressed="false">Yes</button><button type="button" data-yesno aria-pressed="false">No</button></fieldset>
+  <div><label id="loc-label" for="loc">Location *</label>
+    <input id="loc" role="combobox" aria-controls="loc-list" aria-required="true" autocomplete="off">
+    <div id="loc-list" role="listbox"><div role="option">Amsterdam, Netherlands</div><div role="option">Berlin, Germany</div></div></div>
+  <div><label for="links">LinkedIn profile</label><input id="links"></div>
+  <button type="submit">Submit Application</button>
+</form>
+<script>
+  for (const b of document.querySelectorAll("button[data-yesno]")) b.addEventListener("click", () => { for (const o of b.parentNode.querySelectorAll("button")) o.setAttribute("aria-pressed", String(o === b)); });
+  const loc = document.getElementById("loc");
+  for (const o of document.querySelectorAll('#loc-list [role="option"]')) o.addEventListener("click", () => { loc.value = o.textContent; loc.setAttribute("data-selected", o.textContent); });
+</script>
+<script src="/_guard.js"></script>
+</body></html>

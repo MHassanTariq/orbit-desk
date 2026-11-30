@@ -1,0 +1,22 @@
+{
+  "kind": "cv",
+  "name": "Alex Example",
+  "headline": "Backend engineer (fake test profile)",
+  "contact": ["alex@example.test", "Exampletown"],
+  "employer": "Samplesoft",
+  "sections": [
+    {
+      "title": "Experience",
+      "items": [
+        {
+          "heading": "Software Engineer, Fakecorp",
+          "dates": "2019 – 2021",
+          "bullets": [
+            { "text": "Built a billing service handling 2 million requests a day.", "fact_ids": ["fact-1"] },
+            { "text": "Moved batch jobs to a queue-based design.", "fact_ids": ["fact-2"] }
+          ]
+        }
+      ]
+    }
+  ]
+}

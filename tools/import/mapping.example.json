@@ -1,0 +1,18 @@
+{
+  "fields": {
+    "company": "company",
+    "title": "role",
+    "url": "link",
+    "location": "location",
+    "applied_date": "applied_on",
+    "status": "status",
+    "notes": "notes"
+  },
+  "statuses": {
+    "applied": { "submission": "submitted" },
+    "interview": { "submission": "submitted", "response": "moved_ahead" },
+    "rejected": { "submission": "submitted", "response": "rejected" },
+    "saved": { "submission": "not_submitted" },
+    "closed": { "submission": "not_submitted", "job_status": "closed" }
+  }
+}

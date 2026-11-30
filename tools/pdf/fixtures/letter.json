@@ -1,0 +1,12 @@
+{
+  "kind": "cover_letter",
+  "name": "Alex Example",
+  "employer": "Samplesoft",
+  "date": "1 January 2027",
+  "greeting": "Dear Samplesoft hiring team,",
+  "paragraphs": [
+    { "text": "I am applying for the Backend Engineer role at Samplesoft.", "fact_ids": [] },
+    { "text": "At Fakecorp I built a billing service handling 2 million requests a day.", "fact_ids": ["fact-1"] }
+  ],
+  "closing": "Kind regards,"
+}

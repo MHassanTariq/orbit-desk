@@ -1,0 +1,58 @@
+# Manual Supabase deployment. Runs only from master, only in the `prod`
+# environment (which requires the owner's approval). The project ref, access
+# token and DB password are `prod` environment secrets and are never printed.
+name: Deploy Supabase
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: What to deploy
+        type: choice
+        options: [migrations-dry-run, migrations, functions, both]
+        default: migrations-dry-run
+permissions:
+  contents: read
+concurrency:
+  group: deploy-supabase
+  cancel-in-progress: false
+jobs:
+  deploy:
+    # Not master: the job is skipped before the environment or its secrets load.
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: prod
+    # Secrets are set only on the steps that need them, so the third-party
+    # actions never see them. Actions and the CLI are pinned.
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: 3.4.0
+      - name: Check secrets are set (values are not printed)
+        env: &deploy-env
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+        run: |
+          for v in SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_ID; do
+            [ -n "${!v}" ] || { echo "::error::$v is not set in the prod environment"; exit 1; }
+          done
+      - name: Link project
+        env: *deploy-env
+        run: supabase link "$SUPABASE_PROJECT_ID" --yes > /dev/null
+      - name: Migrations (dry run)
+        if: inputs.target != 'functions'
+        env: *deploy-env
+        # CLI v3 uses the local database unless --remote is passed.
+        run: supabase db push --remote --dry-run
+      - name: Migrations
+        if: inputs.target == 'migrations' || inputs.target == 'both'
+        env: *deploy-env
+        run: supabase db push --remote --yes
+      - name: Functions
+        if: inputs.target == 'functions' || inputs.target == 'both'
+        env: *deploy-env
+        run: supabase functions deploy agent-api --no-verify-jwt --use-api --yes
