@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase.ts";
-import { approve, dismiss, loadApplications, loadRuns, must, prepare, updateApp } from "../lib/data.ts";
+import { approve, cleanUpFiles, dismiss, loadApplications, loadRuns, markSubmitted, must, prepare, updateApp } from "../lib/data.ts";
 import { applied, applyNow, daysWaiting, gmailLink, responded, runWarnings, safeHttpUrl, tab, type ApplyFilter, type RespFilter, type Row } from "../lib/views.ts";
 import { Badge, ErrorBox, Section, useAsync } from "../components/ui.tsx";
 
@@ -32,10 +32,16 @@ export function Tabs({ route }: { route: string }) {
     try { await fn(); apps.reload(); } catch (e: any) { setErr(e.message); }
   };
   const rows = apps.data ?? [];
+  // Runs each time the list loads, so it also retries anything that failed.
+  const [cleanErr, setCleanErr] = useState<string>();
+  useEffect(() => {
+    if (apps.data) cleanUpFiles().then(() => setCleanErr(undefined), (e) => setCleanErr(`File cleanup failed: ${e.message}`));
+  }, [apps.data]);
   return (
     <>
       <RunStatus />
       <ErrorBox error={apps.error || err} />
+      <ErrorBox error={cleanErr} />
       {route === "apply" && (
         <Section title="Apply Now" actions={
           <select value={af} onChange={(e) => setAf(e.target.value as ApplyFilter)} aria-label="Filter">
@@ -128,7 +134,7 @@ function NeedsChecking({ rows, onChange }: { rows: Row[]; onChange: () => void }
         <p className="muted">These never appear in Apply Now until you say whether you submitted them.</p>
         <ul className="list">{unknown.map((r) => (
           <li key={r.id}>{jobLink(r)} <span className="muted">· {r.job.company_name}</span>
-            <div className="actions"><button onClick={() => set(r.id, { submission_status: "submitted" })}>I submitted it</button><button className="secondary" onClick={() => set(r.id, { submission_status: "not_submitted" })}>Not submitted</button></div>
+            <div className="actions"><button onClick={async () => { try { if (await markSubmitted(r.id)) onChange(); } catch (e: any) { setErr(e.message); } }}>I submitted it</button><button className="secondary" onClick={() => set(r.id, { submission_status: "not_submitted" })}>Not submitted</button></div>
           </li>))}</ul>
       </Section>
       <Section title="Unclear emails">

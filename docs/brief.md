@@ -59,13 +59,17 @@ Keep these statuses separate:
 
 ## Dashboard
 - **Apply Now:** all open, unsubmitted jobs, old and new. Filters: ready, needs input and not prepared. Actions: Prepare, Approve, Open application and Dismiss.
-- **Applied:** submitted, with no response yet. Show the date, documents used and days waiting.
+- **Applied:** submitted, with no response yet. Show the date and days waiting. The job page keeps the document record, but not the files.
 - **Responded:** All, Moved ahead, Rejected and Action needed. Show the short email excerpt, Gmail link, history and a way to correct the status.
 - **Needs checking:** unknown submissions, unclear emails and possible duplicates. Keep this separate from the three main tabs. Unknown submissions never appear in Apply Now.
 - **Settings:** countries, roles, salary and sponsorship rules, blocked companies, daily limit (10), career facts, saved answers, storage use and data export.
 - Each job page shows its link, fit, documents, questions and answers, with copy and download buttons.
 - Show each task's last result, and a warning if either hasn't succeeded for 26 hours. "Prepare" adds a job to the next run; don't promise instant results.
 - Use one Supabase Auth account with public sign-ups turned off. Add a strict content security policy and `noindex`. Make it work on phones.
+
+## File cleanup
+- Once an application is **submitted**, permanently delete all its stored files, however it was marked: in the dashboard, in the extension or by a Gmail confirmation. Keep the database records, including the job, statuses, answers and history, so duplicates are still caught. Never delete files for `unknown` or unsubmitted applications.
+- The signed-in dashboard does this through the Storage API, on each list load and when a job is marked as applied there. `agent-api` still has no delete action.
 
 ## Chrome extension
 1. I approve an application and open its form. Match the site, board and job ID **exactly**; if they don't match, don't fill anything.

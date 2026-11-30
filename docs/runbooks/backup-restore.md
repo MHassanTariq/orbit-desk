@@ -16,6 +16,9 @@ This writes `data.dump`, `counts.json`, `files/`, `SHA256SUMS` and
 `schema-commit.txt` to a folder outside the repo. Keep it somewhere
 private, such as an encrypted disk.
 
+Files for submitted applications are deleted from Supabase, but copies in
+older backups stay until you delete those backups yourself.
+
 ## Prove a backup restores
 ```bash
 scripts/restore-test.sh ~/orbit-backups/2026-12-01

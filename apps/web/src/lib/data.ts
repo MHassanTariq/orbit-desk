@@ -1,4 +1,5 @@
 import { supabase } from "./supabase.ts";
+import { deleteSubmittedFiles, PAGE } from "./cleanup.ts";
 import type { Row, RunInfo } from "./views.ts";
 
 export async function must<T>(p: PromiseLike<{ data: T | null; error: { message: string } | null }>): Promise<T> {
@@ -16,6 +17,26 @@ export const updateApp = (id: string, patch: Record<string, unknown>) => must(su
 export const prepare = (id: string) => updateApp(id, { preparation_status: "queued", requested_at: new Date().toISOString() });
 export const approve = (id: string) => updateApp(id, { approved_at: new Date().toISOString() });
 export const dismiss = (jobId: string) => must(supabase.from("jobs").update({ dismissed: true }).eq("id", jobId).select("id") as any);
+
+// Finds and deletes stored files for every submitted application, however it
+// was marked: here, in the extension or by the inbox task. Safe to repeat.
+export async function cleanUpFiles(): Promise<number> {
+  const { data } = await supabase.auth.getSession();
+  if (!data.session) return 0;
+  const bucket = supabase.storage.from("documents");
+  return deleteSubmittedFiles(data.session.user.id, {
+    list: (path, offset) => must(bucket.list(path, { limit: PAGE, offset, sortBy: { column: "name", order: "asc" } }) as any),
+    remove: async (paths) => { await must(bucket.remove(paths) as any); },
+    submitted: async (ids) => (await must<{ id: string }[]>(supabase.from("applications").select("id").in("id", ids).eq("submission_status", "submitted") as any)).map((x) => x.id),
+  });
+}
+
+// Returns false if the owner cancels.
+export async function markSubmitted(id: string): Promise<boolean> {
+  if (!confirm("Mark this job as applied? Its stored files, including the CV and cover letter, will be permanently deleted.")) return false;
+  await updateApp(id, { submission_status: "submitted" });
+  return true;
+}
 
 export async function signedDownload(path: string): Promise<string> {
   const { data, error } = await supabase.storage.from("documents").createSignedUrl(path, 60, { download: true });

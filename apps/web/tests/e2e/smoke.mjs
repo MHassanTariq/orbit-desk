@@ -29,6 +29,12 @@ const apps = [
   { id: "a4", preparation_status: "not_requested", form_status: "not_started", submission_status: "unknown", response_status: "none", submitted_at: null, approved_at: null, requested_at: null, readiness: null, gmail_thread_ids: [], notes: null, job: job("j4", "Old Imported Role") },
 ];
 
+// One submitted and one unsubmitted application have stored files.
+const OWNER = "00000000-0000-4000-8000-000000000001";
+const DONE = "00000000-0000-4000-9000-000000000001", OPEN = "00000000-0000-4000-9000-000000000002";
+let stored = [`${OWNER}/${DONE}/cv-1.pdf`, `${OWNER}/${DONE}/cover_letter-1.pdf`, `${OWNER}/${OPEN}/cv-1.pdf`];
+const removed = [];
+
 const errors = [];
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
@@ -40,6 +46,18 @@ await page.route(`${API}/**`, async (route) => {
   const json = (b) => route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(b) });
   if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" } });
   if (u.pathname.startsWith("/auth/v1/user")) return json({ id: "00000000-0000-4000-8000-000000000001", email: "owner@example.test", aud: "authenticated", role: "authenticated" });
+  if (u.pathname === "/storage/v1/object/list/documents") {
+    const { prefix } = route.request().postDataJSON();
+    if (prefix === OWNER) return json([...new Set(stored.map((p) => p.split("/")[1]))].map((name) => ({ name, id: null })));
+    return json(stored.filter((p) => p.startsWith(`${prefix}/`)).map((p) => ({ name: p.split("/")[2], id: "file-id" })));
+  }
+  if (u.pathname === "/storage/v1/object/documents" && route.request().method() === "DELETE") {
+    const { prefixes } = route.request().postDataJSON();
+    removed.push(...prefixes);
+    stored = stored.filter((p) => !prefixes.includes(p));
+    return json(prefixes.map((name) => ({ name })));
+  }
+  if (u.pathname === "/rest/v1/applications" && u.searchParams.get("submission_status") === "eq.submitted") return json(u.searchParams.get("id").includes(DONE) ? [{ id: DONE }] : []);
   if (u.pathname === "/rest/v1/applications") return json(apps);
   if (u.pathname === "/rest/v1/runs") return json([{ task: "inbox", status: "succeeded", started_at: new Date(now - 3600e3).toISOString(), finished_at: new Date(now - 3500e3).toISOString() }, { task: "jobs", status: "failed", started_at: new Date(now - 30 * 3600e3).toISOString(), finished_at: null, error: "fake board error" }]);
   return json([]);
@@ -61,6 +79,10 @@ try {
   await check("#/apply", "Backend Engineer");
   if (await page.getByText("Old Imported Role").count()) throw new Error("unknown submission shown in Apply Now");
   if (!(await page.getByText("The jobs task has never succeeded").count())) throw new Error("26-hour warning missing");
+  for (let i = 0; i < 50 && removed.length < 2; i++) await page.waitForTimeout(100);
+  await page.waitForTimeout(300);
+  if (stored.join() !== `${OWNER}/${OPEN}/cv-1.pdf`) throw new Error("file cleanup left or removed the wrong files: " + stored.join());
+  if (await page.getByText("File cleanup failed").count()) throw new Error("file cleanup reported an error");
   await check("#/applied", "Data Engineer");
   await check("#/checking", "Old Imported Role");
   await check("#/settings", "Task keys");
