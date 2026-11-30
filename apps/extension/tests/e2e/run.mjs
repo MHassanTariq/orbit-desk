@@ -141,6 +141,20 @@ console.log("Unpacked extension");
     await p.fill("#key", "sb_publishable_fake_test_key");
     await p.click("#save");
     ok((await p.textContent("#msg")) === "Saved.", "options page accepts a publishable key");
+    // Popup sign-in. Messages are stubbed because the background refuses
+    // messages from tabs, so this doesn't test the background's sign-in call.
+    const pop = await ctx.newPage();
+    await pop.addInitScript(() => {
+      window.__sent = [];
+      chrome.runtime.sendMessage = (m, cb) => { window.__sent.push(m); cb(m.type === "status" ? { ok: true, data: { signedIn: false } } : { ok: false, error: "Invalid login credentials" }); };
+    });
+    await pop.goto(`chrome-extension://${extId}/popup.html`);
+    await pop.fill("#email", "owner@example.test");
+    await pop.fill("#password", "fake-password");
+    await pop.click("#signin");
+    await pop.waitForFunction(() => document.querySelector("#msg").textContent === "Invalid login credentials");
+    ok(await pop.evaluate(() => JSON.stringify(window.__sent.at(-1)) === JSON.stringify({ type: "sign_in", email: "owner@example.test", password: "fake-password" })), "popup sends the sign-in to the background only");
+    ok((await pop.inputValue("#password")) === "", "popup clears the password");
     // Page scripts and content scripts can't read the session storage area.
     const level = await sw.evaluate(async () => { await chrome.storage.session.set({ probe: 1 }); return (await chrome.storage.session.get("probe")).probe; });
     ok(level === 1, "session storage works in the service worker");

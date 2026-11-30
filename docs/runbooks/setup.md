@@ -9,10 +9,12 @@ Review and merge the pull request into `master`.
 ## 2. Supabase: auth settings (dashboard)
 In this tool's Supabase project (check the project name before every change):
 1. **Authentication → Sign In / Providers**: turn off *Allow new users to sign up*. Keep *Email* enabled.
-2. **Authentication → Users → Add user**: create your own account (your email, no password needed).
-3. **Authentication → Emails → Magic Link** template: make sure it shows the code, `{{ .Token }}`. The dashboard and extension sign in with a 6-digit code, not a link.
-4. **Authentication → URL Configuration**: set *Site URL* to your Netlify site URL (after step 5).
-5. Note: the built-in email sender allows only about 2 emails an hour. That's enough for one person, but a few failed sign-ins can lock you out for an hour.
+2. **Authentication → Users → Add user → Create new user**: enter your email and a long, unique password (at least 12 characters), and turn on *Auto Confirm User*. Save the password in your password manager. If *Password settings* has a minimum length, set it to 12 or more.
+3. **Authentication → URL Configuration**: set *Site URL* to your Netlify site URL (after step 5).
+
+Signing in and changing your password don't normally send emails. Email templates can't be edited here without custom SMTP, and the built-in service only emails members of the project's team (about 2 an hour), so the app doesn't offer password resets by email.
+
+**Don't delete a user to reset a forgotten password.** That also deletes their database records. Ask Claude for a safe way to reset it instead.
 
 ## 3. GitHub: `prod` environment secrets
 **Repo → Settings → Environments → prod**:
@@ -29,7 +31,7 @@ In this tool's Supabase project (check the project name before every change):
 In the Netlify site that's linked to this repo:
 1. **Site configuration → Environment variables**: `VITE_SUPABASE_URL` (the project URL) and `VITE_SUPABASE_PUBLISHABLE_KEY` (the *publishable* key, never the secret key).
 2. Trigger a deploy. `netlify.toml` builds `apps/web` and refuses to publish if the scanner finds a secret.
-3. Open the site, sign in with the code from your email.
+3. Open the site and sign in with your email and password.
 
 ## 6. Fill in Settings (dashboard)
 Countries, title rules, sponsorship needs per country, blocked companies, daily limit and inbox start date. Then add career facts (tick *Confirmed* only when accurate) and saved answers (right-to-work, sponsorship, salary and legal answers need a country and your approval).
@@ -37,7 +39,7 @@ Countries, title rules, sponsorship needs per country, blocked companies, daily 
 ## 7. Extension
 1. On your computer: `npm ci && npm run build -w apps/extension`.
 2. Chrome → `chrome://extensions` → *Developer mode* → *Load unpacked* → `apps/extension/dist`.
-3. Extension *Options*: the project URL and the publishable key. Then sign in from the popup with a code.
+3. Extension *Options*: the project URL and the publishable key. Then sign in from the popup with your email and password.
 
 ## 8. Old applications (stage 4, later)
 Keep your export outside the repo. See [import.md](import.md).
@@ -47,3 +49,11 @@ Ask Claude to prepare these. It needs your approval for each: two cloud environm
 
 ## 10. Backups
 Monthly, and before any risky change: [backup-restore.md](backup-restore.md).
+
+## 11. Adding another person
+1. **First, with no real data in the new account**, check both accounts on the live project: neither can see or change the other's rows or files.
+2. Create their user as in step 2. They choose their own password in **Settings → Change password**.
+3. They fill in their own Settings, career facts and answers, and use the extension in their own Chrome profile.
+4. They create their own inbox and jobs keys while signed in to their own account. Set up separate tasks, environments and Gmail access for them, preferably on their own Claude account. Check that their plan supports this. Never put two inboxes in one task.
+
+Tell them first: the Supabase project admin can see everyone's data, backups include everyone's data, and all accounts share the project's limits.

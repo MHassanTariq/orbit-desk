@@ -1,7 +1,7 @@
 # Orbit Desk: project brief
 
 ## Goal
-Help the owner find and prepare relevant applications with less repetitive work, without duplicate applications or made-up claims. It has one user.
+Help the owner find and prepare relevant applications with less repetitive work, without duplicate applications or made-up claims. It starts with one user. Others can be added later with separate accounts.
 
 ## How it fits together
 - **Claude scheduled tasks:** an inbox task and a jobs task.
@@ -65,7 +65,9 @@ Keep these statuses separate:
 - **Settings:** countries, roles, salary and sponsorship rules, blocked companies, daily limit (10), career facts, saved answers, storage use and data export.
 - Each job page shows its link, fit, documents, questions and answers, with copy and download buttons.
 - Show each task's last result, and a warning if either hasn't succeeded for 26 hours. "Prepare" adds a job to the next run; don't promise instant results.
-- Use one Supabase Auth account with public sign-ups turned off. Add a strict content security policy and `noindex`. Make it work on phones.
+- Sign in with an email and password, with public sign-ups turned off. Create each account by hand. Never store passwords. Settings has a Change password option that checks the current one and signs out other sessions.
+- Each person has their own account, data, files, settings, career facts, task keys, daily tasks and Gmail access. Never share a task or key, or put two people's inboxes in one task. Test access on the live project with two accounts before a second person adds real data.
+- Add a strict content security policy and `noindex`. Make it work on phones.
 
 ## File cleanup
 - Once an application is **submitted**, permanently delete all its stored files, however it was marked: in the dashboard, in the extension or by a Gmail confirmation. Keep the database records, including the job, statuses, answers and history, so duplicates are still caught. Never delete files for `unknown` or unsubmitted applications.
@@ -78,7 +80,7 @@ Keep these statuses separate:
 4. I handle CAPTCHAs, review the form and click Submit. If a page looks like a confirmation, ask me whether I submitted it. A Gmail confirmation can add evidence.
 
 - Build Greenhouse first, then Ashby, then Lever, including supported embedded forms. Use copy and download buttons on other sites.
-- Sign in with a one-time email code. Keep the sign-in session away from page scripts. Recheck the tab, frame, URL and job before each fill.
+- Sign in with the same email and password as the dashboard. Never store the password. Keep the sign-in session away from page scripts. Recheck the tab, frame, URL and job before each fill.
 - Download PDFs through short-lived links. Attach them using `File` and `DataTransfer`, then confirm the filename on the form. Offer manual upload if that fails.
 - Never use loose matching for short answers. For example, "No" must never match "Non-binary".
 

@@ -48,7 +48,7 @@ Each stage starts only when the owner asks. Each stage gets its own branch, test
 - **agent-api** (Edge Function): `X-Agent-Key` → SHA-256 → `agent_keys`, with fixed, validated actions per task. It recomputes dedupe keys, ranking, injection flags, page counts and readiness on the server, so the task can't mark something ready. JWT verification is off for this function only; it uses its own key check.
 - **Job selection:** `claim_for_prep` uses `FOR UPDATE SKIP LOCKED` across all open, unprepared, unsubmitted jobs, with requested jobs first. Claims from a failed run are released, and stale claims expire after 6 hours.
 - **Closing listings:** a job closes only after two successful board checks in a row don't find it. Failed checks change nothing.
-- **Dashboard:** Vite + React + supabase-js, using the publishable key only (secret keys are refused at runtime). A CSP is generated at build time, scoped to the project host. noindex, email-code sign-in.
+- **Dashboard:** Vite + React + supabase-js, using the publishable key only (secret keys are refused at runtime). A CSP is generated at build time, scoped to the project host. noindex. Email and password sign-in, because hosted email templates can't be changed without custom SMTP. Changing a password checks the current one first, then signs out other sessions.
 - **File cleanup:** when its list loads, and when a job page marks a job as applied, the dashboard deletes stored files for submitted applications (`apps/web/src/lib/cleanup.ts`). It uses the owner's session and the Storage API, so it needs no migration and no new task access. Unknown and unsubmitted applications are never touched. Cleanup only runs while the dashboard is open. Tested with mocks only; check deletion against hosted Storage with a harmless file before using real ones.
 - **Extension:** MV3. The session is kept in `chrome.storage.session` in the service worker. It fills only after an exact site/board/job-ID match, and the fill engine refuses to click submit buttons.
 - **PDFs:** reportlab with embedded DejaVu fonts. Checks cover page limits, extractable text and the employer name. agent-api recounts pages itself.
@@ -86,7 +86,7 @@ against current official docs at test time, not assumed.
 | Supabase permissions | Signed-out user and a second test user query every table and storage bucket | No rows or files returned (RLS and private storage hold) | Passed locally against a Supabase stub; live check later (stage 3) |
 | Supabase permissions | Publishable key only in website/extension builds | Service-role key absent from all builds and tasks | Later (stage 7) |
 | Supabase backups | Back up the database and files, then restore to a test target | Restore succeeds and data matches; record what the free plan provides | Passed locally with fake data (database part). Free plan has no downloadable backups (docs). Hosted dump and file download later (stage 3) |
-| Supabase email limits | Check Auth email sending limits for one-time codes | Limits confirmed from official docs and a real sign-in works within them | Later (stage 3) |
+| Sign-in | Sign in with a password on the hosted project, in the dashboard and extension; change the password; try to sign up | Sign-in and the change work without an email; other sessions end; sign-up is refused | Not tested (passed with mocks, except the extension's background call and sign-up) |
 | Usage | Measure one full run of each task | Record run time and usage against current plan limits | Later (stage 8) |
 | Scheduling | Inbox task runs before jobs task | Ordering holds; jobs task reads inbox run status and counts only | Later (stage 8) |
 | Scheduling | Overlapping runs and running a task twice | No duplicates; no job prepared twice | Later (stage 8) |
@@ -97,11 +97,12 @@ Run these with `npm test`, `npm run test:db`, `npm run test:backup`, `python3 -m
 
 **Tested locally:** shared logic; RLS for signed-out and second users on every table and on storage objects; status guards; every email type; idempotent email events; manual overrides; dedupe and possible duplicates; multi-country jobs; closing rules; job selection (limit, ordering, overlap, carry-over); agent-api key scopes and the readiness gate (made-up facts, missing answers, reversed visa answers, failed or overlong PDFs); board readers with mocked feeds; PDF generation and checks; import dry run and RPC; backup/restore; the dashboard rendering at phone width with the CSP enforced; extension filling on saved fake forms and never submitting; the unpacked extension loading.
 
-**Not tested (needs live services or the owner):** anything on the hosted Supabase project (migrations, RLS, storage policies, signed upload URLs, agent-api deploy, email codes); the deploy workflow; the Netlify build; the extension against the real backend and real forms; live job feeds; scheduled tasks and phone alerts; the Gmail connector; a hosted backup and file download.
+**Not tested (needs live services or the owner):** anything on the hosted Supabase project (RLS with two accounts, storage access, signed upload URLs, agent-api requests, password sign-in and password changes); the Netlify build; the extension against the real backend and real forms; live job feeds; scheduled tasks and phone alerts; the Gmail connector; a hosted backup and file download.
+
+**Checked on the hosted project:** the manual workflow ran the three migrations and deployed `agent-api`. A read-only query showed that RLS was on for all 13 tables, signed-out users had no table access, the expected number of policies existed (including four for Storage), and the `documents` bucket was private. Access hasn't been tested with two real accounts.
 
 ## Open items
 - Third-party GitHub Actions are pinned by major tag, not commit SHA. Consider pinning by SHA before go-live.
 - The storage `head`/`read`/sign endpoints in agent-api haven't been tested against hosted Supabase (stage 3).
-- On hosted Supabase, check that the migration can create policies on `storage.objects`. On some projects this needs the dashboard instead.
 - The extension's background flow (sign-in, data loading, signed downloads) is untested until stage 3 is deployed.
 - Scheduled tasks can't be created with an explicit connector list from a cloud session ("the connectors parameter is not available for this organization"). Each task's connectors must be set and checked another way before stage 8.
