@@ -7,6 +7,7 @@ import { checkBoards } from "./jobs/check-boards.ts";
 import { greenhouseQuestions } from "./lib/boards.ts";
 import { uploadPdf } from "./jobs/upload.ts";
 import { saveDraft } from "./jobs/draft.ts";
+import { saveEmails } from "./inbox/save.ts";
 
 const [cmd, ...rest] = process.argv.slice(2);
 const flag = (name: string) => {
@@ -22,6 +23,7 @@ const readInput = (src?: string) => (src ? JSON.parse(src === "-" ? readFileSync
 
 const HELP = `Usage: node tasks/cli.ts <command>
   call <action> [input.json | -]              Call one agent-api action
+  inbox:save --run <run_id> --input <classified.json>   Match, excerpt and save classified emails
   jobs:check-boards --run <run_id> [--only site:board,...]
   jobs:gh-questions --job <job_id> --board <slug> --id <greenhouse id>
   jobs:upload --run <run_id> --app <application_id> --kind cv|cover_letter|other --file <pdf>
@@ -36,6 +38,9 @@ async function main() {
   switch (cmd) {
     case "call":
       out = await call(need0(rest[0]), readInput(rest[1]));
+      break;
+    case "inbox:save":
+      out = await saveEmails(call, need("run"), readInput(need("input")));
       break;
     case "jobs:check-boards":
       out = await checkBoards(call, need("run"), { only: flag("only")?.split(",").map((s) => s.toLowerCase()) });

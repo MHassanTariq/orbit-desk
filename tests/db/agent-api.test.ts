@@ -238,3 +238,35 @@ describe("check-boards through agent-api", () => {
     expect(rows).toEqual([{ external_id: "1", status: "open", countries: ["DE"] }, { external_id: "2", status: "closed", countries: ["GB", "NL"] }]);
   });
 });
+
+import { saveEmails } from "../../tasks/inbox/save.ts";
+
+describe("inbox task through agent-api", () => {
+  it("running the inbox twice creates no duplicates; manual corrections win", async () => {
+    const caller = async (action: string, input: unknown = {}) => {
+      const k = action.startsWith("jobs.") ? JOBS_KEY : INBOX_KEY;
+      const r = await call(k, action, input);
+      if (!r.body.ok) throw new Error(`${action}: ${r.body.error}`);
+      return r.body.data;
+    };
+    const jr = (await call(JOBS_KEY, "run.start")).body.data.id;
+    await caller("jobs.save_jobs", { run_id: jr, jobs: [job({ company_name: "Mailco", title: "Platform Engineer", external_id: "p1" }), job({ company_name: "Mailco", title: "Data Engineer", external_id: "d1" })] });
+    await as(OWNER, (c) => c.query("update public.applications set submission_status = 'submitted'"));
+    const emails = [
+      { gmail_message_id: "fakeA", gmail_thread_id: "thrA", sender: "Talent <talent@mailco.com>", sent_at: "2026-11-02T10:00:00Z", subject: "Platform Engineer interview", snippet: "Let's schedule a call", type: "next_step" as const, confidence: 0.95 },
+      { gmail_message_id: "fakeB", gmail_thread_id: "thrB", sender: "Talent <talent@mailco.com>", sent_at: "2026-11-03T10:00:00Z", subject: "Your application", snippet: "Unfortunately", type: "rejection" as const, confidence: 0.9 },
+    ];
+    const run1 = (await caller("run.start")).id;
+    const r1 = await saveEmails(caller, run1, emails);
+    expect(r1).toMatchObject({ inserted: 2, applied: 1, needs_checking: 1 });
+    const run2 = (await caller("run.start")).id;
+    const r2 = await saveEmails(caller, run2, emails);
+    expect(r2).toMatchObject({ inserted: 0, duplicate: 2 });
+    expect((await agent("select count(*)::int n from public.email_events"))[0].n).toBe(2);
+    const platform = (await agent("select a.id, a.response_status from public.applications a join public.jobs j on j.id = a.job_id where j.title = 'Platform Engineer'"))[0];
+    expect(platform.response_status).toBe("moved_ahead");
+    await as(OWNER, (c) => c.query("update public.applications set response_status = 'none' where id = $1", [platform.id]));
+    await saveEmails(caller, run2, [{ ...emails[0], gmail_message_id: "fakeC", type: "offer" }]);
+    expect((await agent("select response_status from public.applications where id = $1", [platform.id]))[0].response_status).toBe("none");
+  });
+});
