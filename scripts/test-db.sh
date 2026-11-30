@@ -6,9 +6,9 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PGBIN="${PGBIN:-$(ls -d /usr/lib/postgresql/*/bin 2>/dev/null | sort -V | tail -1)}"
 WORK="$(mktemp -d)"
 PORT="${PGPORT_TEST:-54329}"
-cleanup() { "$PGBIN/pg_ctl" -D "$WORK/data" -m immediate stop >/dev/null 2>&1 || true; rm -rf "$WORK"; }
-trap cleanup EXIT
+cleanup() { "${RUNAS[@]}" "$PGBIN/pg_ctl" -D "$WORK/data" -m immediate stop >/dev/null 2>&1 || true; rm -rf "$WORK"; }
 RUNAS=()
+trap cleanup EXIT
 if [ "$(id -u)" = "0" ]; then
   id orbittest >/dev/null 2>&1 || useradd -M orbittest
   chown -R orbittest "$WORK"
