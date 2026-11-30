@@ -72,12 +72,14 @@ declare
   conf numeric := (p->>'confidence')::numeric;
   typ public.email_type := (p->>'type')::public.email_type;
   confident boolean;
+  newer boolean;
   cur public.applications;
 begin
   if app is not null and not exists (select 1 from public.applications where id = app and owner_id = p_owner) then
     raise exception 'unknown application';
   end if;
-  confident := app is not null and conf >= 0.7 and typ <> 'unrelated';
+  -- A suspicious email never changes a status; it goes to Needs checking.
+  confident := app is not null and conf >= 0.7 and typ <> 'unrelated' and not coalesce((p->>'suspicious')::boolean, false);
   insert into public.email_events (owner_id, gmail_message_id, gmail_thread_id, sender, sent_at, type, confidence, excerpt,
                                    application_id, needs_checking, suspicious, suspicious_reasons)
   values (p_owner, p->>'gmail_message_id', p->>'gmail_thread_id', p->>'sender', (p->>'sent_at')::timestamptz, typ, conf,
@@ -93,11 +95,16 @@ begin
   perform private.set_source('inbox');
   perform set_config('orbit.email_event', ev::text, true);
   select * into cur from public.applications where id = app for update;
+  -- Emails can arrive out of order: an older one never replaces a newer response.
+  newer := exists (select 1 from public.email_events e where e.application_id = app and e.applied
+                    and e.type in ('rejection','next_step','offer','action_needed') and e.sent_at > (p->>'sent_at')::timestamptz);
   update public.applications set
     submission_status = case when typ in ('confirmation','rejection','next_step','offer') then 'submitted'::public.submission_status else submission_status end,
-    response_status = case typ when 'rejection' then 'rejected'::public.response_status
-                               when 'next_step' then 'moved_ahead' when 'offer' then 'moved_ahead'
-                               when 'action_needed' then 'action_needed' else response_status end,
+    response_status = case when newer then response_status
+                           when typ = 'rejection' then 'rejected'::public.response_status
+                           when typ in ('next_step','offer') then 'moved_ahead'::public.response_status
+                           when typ = 'action_needed' then 'action_needed'::public.response_status
+                           else response_status end,
     gmail_thread_ids = case when p->>'gmail_thread_id' = any(gmail_thread_ids) then gmail_thread_ids else gmail_thread_ids || (p->>'gmail_thread_id') end
   where id = app;
   update public.email_events set applied = true where id = ev;
@@ -195,6 +202,8 @@ begin
 end $$;
 
 -- Picks up to the daily limit from ALL open, unprepared, unsubmitted jobs.
+-- The limit covers every run in the last 20 hours (so the next daily run isn't
+-- blocked): finished preparations plus active claims. Released claims don't count.
 -- Requested jobs first (they count toward the limit). SKIP LOCKED + the
 -- 'preparing' claim stop overlapping runs preparing the same job.
 create function private.claim_for_prep(p_owner uuid, p_run uuid) returns jsonb language plpgsql as $$
@@ -203,8 +212,15 @@ begin
   if not exists (select 1 from public.runs where id = p_run and owner_id = p_owner and task = 'jobs' and status = 'running') then
     raise exception 'claim needs a running jobs run';
   end if;
-  select daily_limit into lim from public.settings where owner_id = p_owner;
-  lim := coalesce(lim, 10) - (select count(*) from public.applications where prep_claimed_by = p_run);
+  -- The row lock makes overlapping runs share one limit.
+  select daily_limit into lim from public.settings where owner_id = p_owner for update;
+  lim := coalesce(lim, 10) - (select count(*) from (
+    select e.application_id from public.application_events e
+     where e.owner_id = p_owner and e.field = 'preparation_status' and e.old_value = 'preparing'
+       and e.new_value in ('ready', 'needs_input', 'error') and e.created_at > now() - interval '20 hours'
+    union
+    select a.id from public.applications a
+     where a.owner_id = p_owner and a.preparation_status = 'preparing' and a.prep_claimed_at >= now() - interval '6 hours') used);
   if lim <= 0 then return '[]'::jsonb; end if;
   perform private.set_source('jobs');
   with c as (

@@ -41,8 +41,8 @@ export function buildEvents(emails: ClassifiedEmail[], candidates: any[]) {
       application_id: m.application_id,
       suspicious: flags.length > 0,
       suspicious_reasons: flags,
-      // Below CONFIDENT, agent-api saves it to Needs checking and changes no status.
-      _will_apply: !!m.application_id && confidence >= CONFIDENT && e.type !== "unrelated",
+      // Below CONFIDENT or suspicious, agent-api saves it to Needs checking and changes no status.
+      _will_apply: !!m.application_id && confidence >= CONFIDENT && e.type !== "unrelated" && flags.length === 0,
     };
   });
 }

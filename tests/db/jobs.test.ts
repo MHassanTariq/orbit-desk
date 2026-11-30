@@ -60,13 +60,13 @@ describe("jobs", () => {
     expect(got.length).toBe(3);
   });
 
-  it("overlapping runs never prepare the same job twice", async () => {
+  it("overlapping runs never prepare the same job twice and share one limit", async () => {
     for (let i = 0; i < 5; i++) await saveJob(OWNER, fakeJob());
     await agent("update public.settings set daily_limit = 3 where owner_id = $1", [OWNER]);
     const [r1, r2] = [await startRun(), await startRun()];
     const [a, b] = await Promise.all([claim(r1), claim(r2)]);
     expect(a.filter((x) => b.includes(x))).toEqual([]);
-    expect(a.length + b.length).toBe(5);
+    expect(a.length + b.length).toBe(3);
   });
 
   it("a job that misses today's limit is still available tomorrow", async () => {
@@ -77,9 +77,21 @@ describe("jobs", () => {
     for (const id of first) await agent("select private.mark_prep_error($1, $2, $3, 'fake failure')", [OWNER, r1, id]);
     await agent("select private.finish_run($1, 'jobs', $2, 'succeeded', '{}', 'ok', null)", [OWNER, r1]);
     const r2 = await startRun();
+    expect(await claim(r2)).toEqual([]); // same day: the limit is used up
+    await agent("update public.application_events set created_at = created_at - interval '1 day'");
     const second = await claim(r2);
     expect(second.length).toBe(1);
     expect(first).not.toContain(second[0]);
+  });
+
+  it("finishing jobs doesn't reset the limit during a run", async () => {
+    await agent("update public.settings set daily_limit = 2 where owner_id = $1", [OWNER]);
+    for (let i = 0; i < 4; i++) await saveJob(OWNER, fakeJob());
+    const run = await startRun();
+    const ids = await claim(run);
+    expect(ids.length).toBe(2);
+    for (const id of ids) await agent("select private.save_draft($1, $2, $3, '[]', '[]', 'needs_input', '{}')", [OWNER, run, id]);
+    expect(await claim(run)).toEqual([]);
   });
 
   it("a failed run releases its claims", async () => {

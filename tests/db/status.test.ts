@@ -65,6 +65,23 @@ describe("status rules", () => {
     expect((await appFor(a.job_id)).response_status).toBe("none");
   });
 
+  it("a suspicious email changes nothing, even with a confident match", async () => {
+    const a = await submittedApp();
+    await save({ ...email(a.id, "offer", "sus"), suspicious: true, suspicious_reasons: ["fake reason"] });
+    const [e] = await agent("select needs_checking, applied, suspicious from public.email_events where gmail_message_id = 'sus'");
+    expect(e).toEqual({ needs_checking: true, applied: false, suspicious: true });
+    expect((await appFor(a.job_id)).response_status).toBe("none");
+  });
+
+  it("an older email saved later doesn't replace a newer response", async () => {
+    const a = await submittedApp();
+    await save({ ...email(a.id, "rejection", "newer"), sent_at: "2026-03-10T10:00:00Z" });
+    await save({ ...email(a.id, "next_step", "older"), sent_at: "2026-03-01T10:00:00Z" });
+    expect((await appFor(a.job_id)).response_status).toBe("rejected");
+    await save({ ...email(a.id, "next_step", "newest"), sent_at: "2026-03-12T10:00:00Z" });
+    expect((await appFor(a.job_id)).response_status).toBe("moved_ahead");
+  });
+
   it("manual corrections override automatic updates", async () => {
     const a = await submittedApp();
     await as(OWNER, (c) => c.query("update public.applications set response_status = 'moved_ahead' where id = $1", [a.id]));
