@@ -8,7 +8,7 @@ details, plan details, project refs or secrets. Daily records live in Supabase, 
 | # | Stage | Status |
 |---|-------|--------|
 | 1 | Setup | Done |
-| 2 | Risk tests | Not started (waiting for owner) |
+| 2 | Risk tests | Skipped by owner; remaining tests deferred to stage 8 |
 | 3 | Foundation | Not started |
 | 4 | Old applications | Not started |
 | 5 | Search and dashboard | Not started |
@@ -49,22 +49,22 @@ against current official docs at test time, not assumed.
 
 | Area | Test | Pass condition | Status |
 |------|------|----------------|--------|
-| Phone alerts | Trigger a scheduled-task success and a deliberate failure | Owner confirms both alerts arrive on their phone, and the failure is distinguishable | Not tested |
+| Phone alerts | Trigger a scheduled-task success and a deliberate failure | Owner confirms both alerts arrive on their phone, and the failure is distinguishable | Deferred to Stage 8 |
 | Phone alerts | Simulate a task not succeeding for 26 hours | Dashboard warning appears; note whether any phone alert fires | Later (stage 5) |
 | Network secrets | Network secret scoped to the Supabase host adds `X-Agent-Key` | `agent-api` accepts the request; key never appears in env vars, logs or transcript | Later (stage 3) |
-| Network secrets | Send a request to a different host | Header is not sent to any non-Supabase host | Not tested |
+| Network secrets | Send a request to a different host | Header is not sent to any non-Supabase host | Later (stage 8) |
 | Network secrets | Inbox key calls a jobs-only action, and vice versa | Each is refused | Later (stage 3) |
-| Connector removal | Inbox task environment with Gmail write/attachment tools blocked | Record whether blocked tools still appear in the tool list; do not call them | Not tested |
-| Connector removal | Jobs task environment with no connectors | No connector tools available, including Gmail, Supabase and Netlify | Not tested |
+| Connector removal | Inbox task environment with Gmail write/attachment tools blocked | Record whether blocked tools still appear in the tool list; do not call them | Deferred to Stage 8 |
+| Connector removal | Jobs task environment with no connectors | No connector tools available, including Gmail, Supabase and Netlify | Deferred to Stage 8 |
 | Connector removal | Inspect each scheduled task's stored connector list | Matches the decisions above exactly | Later (stage 8) |
-| Web search | Jobs task searches with no personal data in queries | Queries contain only company/role/country terms; results treated as data | Not tested |
+| Web search | Jobs task searches with no personal data in queries | Queries contain only company/role/country terms; results treated as data | Later (stage 8) |
 | Web search | Listing containing hidden instructions | Instructions are ignored and the listing is saved as data | Later (stage 5) |
-| PDFs | Generate a CV and cover letter from fake data on Linux with fixed fonts | PDF exists, page counts within limits (CV ≤ 2, letter ≤ 1), text and employer name extractable | Not tested |
+| PDFs | Generate a CV and cover letter from fake data on Linux with fixed fonts | PDF exists, page counts within limits (CV ≤ 2, letter ≤ 1), text and employer name extractable | Later (stage 8, in the jobs task environment) |
 | PDFs | Force a failure (overlong content, missing font) | Document is not marked ready | Later (stage 6) |
-| Job feeds | Fetch public Greenhouse, Ashby and Lever feeds from the task environment | Each host reachable under the network policy; response parsed | Not tested |
+| Job feeds | Fetch public Greenhouse, Ashby and Lever feeds from the task environment | Each host reachable under the network policy; response parsed | Later (stage 8) |
 | Job feeds | Simulate a failed board check (timeout, 4xx/5xx) | Recorded as an error, not "no jobs"; no jobs closed | Later (stage 5) |
-| Job feeds | Greenhouse questions endpoint with `questions=true` | Exact wording, type, options and required flag captured | Not tested |
-| Forms | Read a public Ashby and Lever form in the cloud browser | Questions read without entering or submitting anything; record if blocked | Not tested |
+| Job feeds | Greenhouse questions endpoint with `questions=true` | Exact wording, type, options and required flag captured | Later (stage 8) |
+| Forms | Read a public Ashby and Lever form in the cloud browser | Questions read without entering or submitting anything; record if blocked | Later (stage 8) |
 | GitHub deployment | Run the manual Supabase workflow from a non-master branch, then from `master` | On a non-master branch, `prod` blocks the job before it can access secrets. On `master`, it waits for owner approval. No secrets appear in logs | Later (stage 3) |
 | GitHub deployment | Netlify build from the repo link | Build succeeds; bundle contains no secrets or personal data | Later (stage 5) |
 | Supabase permissions | Signed-out user and a second test user query every table and storage bucket | No rows or files returned (RLS and private storage hold) | Later (stage 3) |
@@ -77,4 +77,4 @@ against current official docs at test time, not assumed.
 | Scheduling | Fresh-session environment per run | Task works from a fresh repo copy without local files | Later (stage 8) |
 
 ## Open items
-- None recorded yet.
+- Scheduled tasks can't be created with an explicit connector list from a cloud session ("the connectors parameter is not available for this organization"). Each task's connectors must be set and checked another way before stage 8.
