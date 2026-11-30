@@ -204,3 +204,37 @@ describe("inbox flow", () => {
     for (const s of ["secretish", "person@example.test", "private words", INBOX_KEY]) expect(all).not.toContain(s);
   });
 });
+
+import { checkBoards } from "../../tasks/jobs/check-boards.ts";
+
+describe("check-boards through agent-api", () => {
+  it("saves, rechecks without duplicates, survives a failed check, closes after two misses", async () => {
+    const caller = async (action: string, input: unknown = {}) => {
+      const r = await call(JOBS_KEY, action, input);
+      if (!r.body.ok) throw new Error(`${action}: ${r.body.error}`);
+      return r.body.data;
+    };
+    await caller("jobs.save_companies", { companies: [{ name: "Fakeco", site: "greenhouse", board: "fakeco", relevance: "Fake relevance", relevance_source: "https://example.test/about" }] });
+    let mode: "two" | "one" | "down" = "two";
+    const fetcher = async () => {
+      if (mode === "down") return new Response("", { status: 502 });
+      const jobs = [{ id: 1, title: "Backend Engineer", location: { name: "Berlin" }, absolute_url: "https://boards.greenhouse.io/fakeco/jobs/1", content: "x" }];
+      if (mode === "two") jobs.push({ id: 2, title: "Data Engineer", location: { name: "Amsterdam / London" }, absolute_url: "https://boards.greenhouse.io/fakeco/jobs/2", content: "y" });
+      return new Response(JSON.stringify({ jobs }), { status: 200 });
+    };
+    const run = (await caller("run.start")).id;
+    await checkBoards(caller, run, { fetcher });
+    await checkBoards(caller, run, { fetcher });
+    expect((await agent("select count(*)::int n from public.jobs"))[0].n).toBe(2);
+    mode = "one";
+    await checkBoards(caller, run, { fetcher });
+    mode = "down";
+    const s = await checkBoards(caller, run, { fetcher });
+    expect(s.failed.length).toBe(1);
+    expect((await agent("select status from public.jobs where external_id = '2'"))[0].status).toBe("open");
+    mode = "one";
+    await checkBoards(caller, run, { fetcher });
+    const rows = await agent("select external_id, status, countries from public.jobs order by external_id");
+    expect(rows).toEqual([{ external_id: "1", status: "open", countries: ["DE"] }, { external_id: "2", status: "closed", countries: ["GB", "NL"] }]);
+  });
+});

@@ -1,0 +1,48 @@
+# Tests on every pull request and branch push. Uses no secrets: all data is fake.
+name: CI
+on:
+  pull_request:
+  push:
+    branches-ignore: [master]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: |
+          npm ci
+          pip install -r tools/pdf/requirements.txt
+          sudo apt-get update -q && sudo apt-get install -y -q fonts-dejavu-core
+      - name: Unit tests
+        run: npm test
+      - name: Database and agent-api tests (local Postgres, fake data)
+        run: npm run test:db
+      - name: PDF tests
+        run: python -m unittest discover -s tools/pdf -p "test_*.py"
+      - name: Typecheck
+        run: npm run typecheck && deno check supabase/functions/agent-api/index.ts
+      - name: Build website and extension
+        run: npm run build --workspaces
+      - name: Extension tests (saved fake forms, headless Chromium)
+        run: npx playwright install --with-deps chromium && npm run test:e2e -w apps/extension
+      - name: No secrets or personal data in builds
+        run: npm run check:secrets

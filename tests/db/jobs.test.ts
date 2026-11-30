@@ -46,7 +46,7 @@ describe("jobs", () => {
 
   it("selection: limit across old and new, requested first, skips submitted/unknown/dismissed", async () => {
     await agent("update public.settings set daily_limit = 3 where owner_id = $1", [OWNER]);
-    const ids = [];
+    const ids: string[] = [];
     for (let i = 0; i < 6; i++) ids.push((await saveJob(OWNER, fakeJob({ ranking_score: 10 * i }))).id);
     await agent("update public.jobs set first_seen_at = now() - interval '30 days' where id = $1", [ids[0]]);
     await as(OWNER, (c) => c.query("update public.applications set preparation_status = 'queued', requested_at = now() where job_id = $1", [ids[0]]));
